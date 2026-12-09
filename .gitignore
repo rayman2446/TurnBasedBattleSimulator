@@ -1,0 +1,19 @@
+# Build directories & binaries
+build/
+cmake-build-*/
+*.o
+*.obj
+*.exe
+BattleSimulator
+BattleTests
+
+# Runtime generated files
+battle_log.txt
+savegame.txt
+*.tmp
+
+# IDE & Qt Creator user files
+.vscode/
+.idea/
+*.user
+*.pro.user
