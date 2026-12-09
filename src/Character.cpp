@@ -92,6 +92,10 @@ namespace BattleSim {
         return inventory;
     }
 
+    const std::vector<StatusEffect*>& Character::getActiveEffects() const {
+        return activeEffects;
+    }
+
     bool Character::isAlive() const {
         return hp > 0;
     }

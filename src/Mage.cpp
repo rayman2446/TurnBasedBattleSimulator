@@ -10,7 +10,7 @@ namespace BattleSim {
         if (isSameCharacter(target)) {
             throw CombatException("Een Mage kan zichzelf niet verbranden!");
         }
-        const int manaCost = 20;
+        const int manaCost = getSpecialManaCost();
         if (getMana() < manaCost) {
             throw CombatException(getName() + " heeft onvoldoende mana voor Inferno Fireball (nodig: 20)!");
         }
@@ -22,7 +22,6 @@ namespace BattleSim {
         int dealt = hpBefore - target.getHp();
         addDamageDealt(dealt);
 
-        // Applies dynamic Burn status effect on target
         target.applyStatusEffect("Burn", 6, 2);
 
         return getName() + " werpt [Inferno Fireball] op " + target.getName() +
@@ -31,6 +30,14 @@ namespace BattleSim {
 
     std::string Mage::getClassName() const {
         return "Mage";
+    }
+
+    std::string Mage::getSpecialSkillName() const {
+        return "Inferno Fireball";
+    }
+
+    int Mage::getSpecialManaCost() const {
+        return 20;
     }
 
 } // namespace BattleSim

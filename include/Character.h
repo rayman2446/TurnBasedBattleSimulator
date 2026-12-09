@@ -74,6 +74,7 @@ namespace BattleSim {
         int getSpeed() const;
         const Weapon& getEquippedWeapon() const;
         const std::map<std::string, int>& getInventory() const;
+        const std::vector<StatusEffect*>& getActiveEffects() const;
 
         bool isAlive() const;
         void takeDamage(int rawDamage);
@@ -99,6 +100,8 @@ namespace BattleSim {
         // Pure virtual functions for subclass specialization
         virtual std::string specialAttack(Character& target) = 0;
         virtual std::string getClassName() const = 0;
+        virtual std::string getSpecialSkillName() const = 0;
+        virtual int getSpecialManaCost() const = 0;
 
         // Serialization helpers for Save/Load
         std::string serialize() const;

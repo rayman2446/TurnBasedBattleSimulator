@@ -30,7 +30,8 @@ namespace BattleSim {
     }
 
     void BattleEngine::setupNewGame(int classChoice, const std::string& heroName) {
-        player = createCharacterByChoice(classChoice, heroName);
+        std::string cleanName = heroName.empty() ? "Rayan" : heroName;
+        player = createCharacterByChoice(classChoice, cleanName);
         enemies.clear();
         enemies.push_back(std::make_unique<Warrior>("Shadow Knight"));
         enemies.push_back(std::make_unique<Mage>("Dark Pyromancer"));
@@ -111,6 +112,121 @@ namespace BattleSim {
         return true;
     }
 
+    const Character* BattleEngine::getPlayer() const {
+        return player.get();
+    }
+
+    const std::vector<std::unique_ptr<Character>>& BattleEngine::getEnemies() const {
+        return enemies;
+    }
+
+    int BattleEngine::getRoundNumber() const {
+        return roundNumber;
+    }
+
+    bool BattleEngine::hasLivingEnemies() const {
+        return std::any_of(enemies.begin(), enemies.end(),
+                           [](const std::unique_ptr<Character>& e) { return e->isAlive(); });
+    }
+
+    bool BattleEngine::isBattleOver() const {
+        if (!player) return true;
+        return !player->isAlive() || !hasLivingEnemies();
+    }
+
+    bool BattleEngine::didPlayerWin() const {
+        return player && player->isAlive() && !hasLivingEnemies();
+    }
+
+    Character* BattleEngine::resolveTarget(int targetIndex) const {
+        if (targetIndex >= 0 && static_cast<size_t>(targetIndex) < enemies.size() &&
+            enemies[static_cast<size_t>(targetIndex)]->isAlive()) {
+            return enemies[static_cast<size_t>(targetIndex)].get();
+        }
+        for (const auto& enemy : enemies) {
+            if (enemy->isAlive()) {
+                return enemy.get();
+            }
+        }
+        return nullptr;
+    }
+
+    std::vector<std::string> BattleEngine::executeFullTurn(int action, int targetIndex) {
+        if (!player || isBattleOver()) {
+            throw CombatException("Het gevecht is al afgelopen. Start een nieuw gevecht!");
+        }
+
+        Character* target = resolveTarget(targetIndex);
+        if (target == nullptr) {
+            throw CombatException("Er zijn geen levende vijanden meer over.");
+        }
+
+        std::vector<std::string> turnEvents;
+
+        // 1. Process active status effects on player at start of turn
+        for (const std::string& msg : player->processStatusEffects()) {
+            turnEvents.push_back("[EFFECT] " + msg);
+            logger->log(msg);
+        }
+        if (!player->isAlive()) {
+            logger->flush();
+            return turnEvents;
+        }
+
+        // 2. Execute chosen player action
+        std::string resultMsg;
+        switch (action) {
+            case 1:
+                // Vereiste 5: useful and correct polymorphism (explain why)
+                // "Via polymorfisme roepen we basicAttack() en specialAttack() aan op de Character-pointer zonder te weten of de onderliggende instantie een Warrior, Mage of Archer is."
+                resultMsg = player->basicAttack(*target);
+                break;
+            case 2:
+                // Vereiste 27: useful proven (dynamic) polymorphism
+                // "Tijdens runtime wordt via de vtable dynamisch bepaald welke overschreven specialAttack() uitgevoerd wordt (Heavy Cleave, Inferno Fireball of Poison Volley)."
+                resultMsg = player->specialAttack(*target);
+                break;
+            case 3:
+                resultMsg = player->useItem("Health Potion");
+                break;
+            case 4:
+                resultMsg = player->useItem("Mana Elixir");
+                break;
+            case 5:
+                saveGame("savegame.txt");
+                resultMsg = "Voortgang opgeslagen in savegame.txt!";
+                turnEvents.push_back("[SYSTEEM] " + resultMsg);
+                logger->flush();
+                return turnEvents;
+            default:
+                throw CombatException("Kies een geldige optie tussen 1 en 5.");
+        }
+
+        turnEvents.push_back("[HELD] " + resultMsg);
+        logger->log(resultMsg);
+
+        // 3. Enemy turns if any enemy survived
+        if (hasLivingEnemies()) {
+            auto enemyEvents = executeEnemyTurns();
+            turnEvents.insert(turnEvents.end(), enemyEvents.begin(), enemyEvents.end());
+        }
+
+        ++roundNumber;
+        logger->flush();
+        return turnEvents;
+    }
+
+    std::vector<std::string> BattleEngine::getFinalInspectorReports() const {
+        std::vector<std::string> reports;
+        if (player) {
+            reports.push_back(CombatInspector::generateDetailedReport(*player));
+        }
+        for (const auto& enemy : enemies) {
+            reports.push_back(CombatInspector::generateDetailedReport(*enemy));
+        }
+        return reports;
+    }
+
     void BattleEngine::printBanner(const std::string& title) const {
         std::cout << "\n========================================\n"
                   << "  " << title << "\n"
@@ -135,27 +251,6 @@ namespace BattleSim {
     }
 
     void BattleEngine::executePlayerTurn(bool demoMode) {
-        // Tick status effects on player at start of turn
-        for (const std::string& msg : player->processStatusEffects()) {
-            std::cout << "  * " << msg << "\n";
-            logger->log(msg);
-        }
-        if (!player->isAlive()) {
-            return;
-        }
-
-        // Find first living enemy as default target
-        Character* target = nullptr;
-        for (const auto& enemy : enemies) {
-            if (enemy->isAlive()) {
-                target = enemy.get();
-                break;
-            }
-        }
-        if (target == nullptr) {
-            return;
-        }
-
         int action = 1;
         if (demoMode) {
             if (player->getHp() < 55 && player->getInventory().at("Health Potion") > 0) {
@@ -168,7 +263,7 @@ namespace BattleSim {
         } else {
             std::cout << "\nKies je actie:\n"
                       << "  1. Basis-aanval (" << player->getEquippedWeapon().getName() << ")\n"
-                      << "  2. Speciale aanval (kost 15-20 Mana)\n"
+                      << "  2. Speciale aanval (kost " << player->getSpecialManaCost() << " Mana)\n"
                       << "  3. Gebruik Health Potion (" << player->getInventory().at("Health Potion") << " over)\n"
                       << "  4. Gebruik Mana Elixir (" << player->getInventory().at("Mana Elixir") << " over)\n"
                       << "  5. Spel opslaan (savegame.txt)\n"
@@ -185,37 +280,15 @@ namespace BattleSim {
             }
         }
 
-        std::string resultMsg;
-        switch (action) {
-            case 1:
-                // Vereiste 5: useful and correct polymorphism (explain why)
-                // "Via polymorfisme roepen we basicAttack() en specialAttack() aan op de Character-pointer zonder te weten of de onderliggende instantie een Warrior, Mage of Archer is."
-                resultMsg = player->basicAttack(*target);
-                break;
-            case 2:
-                // Vereiste 27: useful proven (dynamic) polymorphism
-                // "Tijdens runtime wordt via de vtable dynamisch bepaald welke overschreven specialAttack() uitgevoerd wordt (Heavy Cleave, Inferno Fireball of Poison Volley)."
-                resultMsg = player->specialAttack(*target);
-                break;
-            case 3:
-                resultMsg = player->useItem("Health Potion");
-                break;
-            case 4:
-                resultMsg = player->useItem("Mana Elixir");
-                break;
-            case 5:
-                saveGame("savegame.txt");
-                resultMsg = "Voortgang opgeslagen in savegame.txt!";
-                break;
-            default:
-                throw CombatException("Kies een geldige optie tussen 1 en 5.");
+        auto events = executeFullTurn(action, 0);
+        for (const auto& ev : events) {
+            std::cout << ">> " << ev << "\n";
         }
-
-        std::cout << ">> " << resultMsg << "\n";
-        logger->log(resultMsg);
     }
 
-    void BattleEngine::executeEnemyTurns() {
+    std::vector<std::string> BattleEngine::executeEnemyTurns() {
+        std::vector<std::string> enemyLogs;
+
         // Vereiste 49: useful usage of a lambda function
         // "Met een inline lambda-functie sorteren we de vijanden dynamisch op snelheid (speed) zodat de snelste tegenstander als eerste zijn beurt uitvoert."
         std::sort(enemies.begin(), enemies.end(),
@@ -229,7 +302,7 @@ namespace BattleSim {
             }
 
             for (const std::string& msg : enemy->processStatusEffects()) {
-                std::cout << "  * " << msg << "\n";
+                enemyLogs.push_back("[EFFECT] " + msg);
                 logger->log(msg);
             }
             if (!enemy->isAlive() || !player->isAlive()) {
@@ -249,9 +322,11 @@ namespace BattleSim {
                 enemyActionMsg = enemy->basicAttack(*player);
             }
 
-            std::cout << "<< " << enemyActionMsg << "\n";
+            enemyLogs.push_back("[VIJAND] " + enemyActionMsg);
             logger->log(enemyActionMsg);
         }
+
+        return enemyLogs;
     }
 
     int BattleEngine::run(int argc, char* argv[]) {
@@ -298,19 +373,10 @@ namespace BattleSim {
             }
         }
 
-        auto hasLivingEnemies = [this]() {
-            return std::any_of(enemies.begin(), enemies.end(),
-                               [](const std::unique_ptr<Character>& e) { return e->isAlive(); });
-        };
-
-        while (player->isAlive() && hasLivingEnemies()) {
+        while (!isBattleOver()) {
             displayArenaStatus();
             try {
                 executePlayerTurn(demoMode);
-                if (hasLivingEnemies()) {
-                    executeEnemyTurns();
-                }
-                ++roundNumber;
             } catch (const CombatException& ex) {
                 std::cout << "[WAARSCHUWING] " << ex.what() << "\n";
                 logger->log(std::string("[EXCEPTION] ") + ex.what());
@@ -318,7 +384,7 @@ namespace BattleSim {
         }
 
         printBanner("GEVECHT AFGELOPEN");
-        if (player->isAlive()) {
+        if (didPlayerWin()) {
             std::cout << "OVERWINNING! " << player->getName() << " heeft alle vijanden verslagen!\n";
             logger->log("Resultaat: Overwinning voor " + player->getName());
         } else {
@@ -327,9 +393,8 @@ namespace BattleSim {
         }
 
         std::cout << "\n--- Eindrapport (CombatInspector) ---\n";
-        std::cout << CombatInspector::generateDetailedReport(*player) << "\n";
-        for (const auto& enemy : enemies) {
-            std::cout << CombatInspector::generateDetailedReport(*enemy) << "\n";
+        for (const auto& report : getFinalInspectorReports()) {
+            std::cout << report << "\n";
         }
 
         logger->flush();

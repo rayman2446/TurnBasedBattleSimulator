@@ -5,6 +5,7 @@ cmake-build-*/
 *.obj
 *.exe
 BattleSimulator
+BattleSimulatorCLI
 BattleTests
 
 # Runtime generated files

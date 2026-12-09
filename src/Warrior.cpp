@@ -10,7 +10,7 @@ namespace BattleSim {
         if (isSameCharacter(target)) {
             throw CombatException("Een Warrior kan zichzelf niet aanvallen!");
         }
-        const int manaCost = 15;
+        const int manaCost = getSpecialManaCost();
         if (getMana() < manaCost) {
             throw CombatException(getName() + " heeft te weinig mana voor Heavy Cleave (nodig: 15)!");
         }
@@ -28,6 +28,14 @@ namespace BattleSim {
 
     std::string Warrior::getClassName() const {
         return "Warrior";
+    }
+
+    std::string Warrior::getSpecialSkillName() const {
+        return "Heavy Cleave";
+    }
+
+    int Warrior::getSpecialManaCost() const {
+        return 15;
     }
 
 } // namespace BattleSim

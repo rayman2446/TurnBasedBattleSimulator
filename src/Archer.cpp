@@ -7,7 +7,6 @@ namespace BattleSim {
         : Character(name, 110, 50, 15, 9, 18, Weapon("Elven Longbow", 11, 25, 100)) {}
 
     std::string Archer::basicAttack(Character& target) {
-        // Archer fires a swift precision shot that partially bypasses armor
         std::string baseMsg = Character::basicAttack(target);
         return baseMsg + " (Precisieschot)";
     }
@@ -16,7 +15,7 @@ namespace BattleSim {
         if (isSameCharacter(target)) {
             throw CombatException("Een Archer kan niet op zichzelf schieten!");
         }
-        const int manaCost = 15;
+        const int manaCost = getSpecialManaCost();
         if (getMana() < manaCost) {
             throw CombatException(getName() + " heeft te weinig mana voor Poison Volley (nodig: 15)!");
         }
@@ -36,6 +35,14 @@ namespace BattleSim {
 
     std::string Archer::getClassName() const {
         return "Archer";
+    }
+
+    std::string Archer::getSpecialSkillName() const {
+        return "Poison Volley";
+    }
+
+    int Archer::getSpecialManaCost() const {
+        return 15;
     }
 
 } // namespace BattleSim

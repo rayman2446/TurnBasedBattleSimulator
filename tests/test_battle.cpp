@@ -21,7 +21,7 @@ void testMathAndTemplates() {
     assert(clampValue(-10, 0, 100) == 0);
     assert(clampValue<unsigned char>(250, 0, 100) == 100);
     assert(calculateMitigatedDamage(20, 10) == 15);
-    assert(calculateMitigatedDamage(3, 20) == 1); // Minimum 1 damage
+    assert(calculateMitigatedDamage(3, 20) == 1);
 }
 
 void testConstructorsAndComposition() {
@@ -49,7 +49,6 @@ void testPolymorphismAndCombat() {
     warrior->specialAttack(*mage);
     assert(mage->getHp() < mageHpBefore);
 
-    // Process Burn/Poison status effects
     archer->specialAttack(*warrior);
     auto logs = warrior->processStatusEffects();
     assert(!logs.empty());
@@ -65,7 +64,6 @@ void testExceptionsAndThisPointer() {
     }
     assert(threwSelfAttack);
 
-    // Exhaust mana and verify exception on specialAttack
     w.setMana(0);
     Mage dummy("Dummy");
     bool threwNoMana = false;
@@ -76,7 +74,6 @@ void testExceptionsAndThisPointer() {
     }
     assert(threwNoMana);
 
-    // Test method chaining with *this
     w.setHp(50);
     w.healSelf(20).healSelf(10);
     assert(w.getHp() == 80);

@@ -1,13 +1,10 @@
 #include "BattleLogger.h"
 #include <chrono>
-#include <iomanip>
-#include <sstream>
 
 namespace BattleSim {
 
     BattleLogger::BattleLogger(const std::string& filePath)
         : logFilePath(filePath), stopWorker(false) {
-        // Clear previous log file on startup
         std::ofstream clearFile(logFilePath, std::ios::trunc);
         workerThread = std::thread(&BattleLogger::processQueue, this);
     }

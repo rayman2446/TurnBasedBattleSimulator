@@ -13,6 +13,8 @@ namespace BattleSim {
 
         std::string specialAttack(Character& target) override;
         std::string getClassName() const override;
+        std::string getSpecialSkillName() const override;
+        int getSpecialManaCost() const override;
     };
 
 } // namespace BattleSim
